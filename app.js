@@ -1,7 +1,7 @@
 const KEY = 'monsport-v1';
 const $ = s => document.querySelector(s);
 const today = () => iso(new Date());
-const fresh = () => ({ v: 2, start: today().slice(0, 7), days: {}, runs: [], push: [], exported: null, acts: [] });
+const fresh = () => upgrade({ v: 1, start: today().slice(0, 7), days: {}, runs: [], push: [], exported: null });
 let db = fresh(), tab = 'home', month = today().slice(0, 7), cmp = shift(month, -1), locked = false, failed = false;
 (function load() {
   const r = loadData(localStorage, KEY);
@@ -10,7 +10,7 @@ let db = fresh(), tab = 'home', month = today().slice(0, 7), cmp = shift(month, 
 })();
 function save() {
   if (locked) return toast('Données illisibles : importe une sauvegarde');
-  const first = [...db.runs, ...db.push].map(x => x.date).concat(Object.keys(db.days).filter(k => ['done', 'extra', 'note'].some(f => f in db.days[k]))).sort()[0];
+  const first = [...db.runs, ...db.push].map(x => x.date).concat(Object.keys(db.days).filter(k => ['done', 'extra', 'note'].some(f => f in db.days[k]) || Object.keys(db.days[k].acts || {}).some(id => ['a1', 'a2', 'a3'].includes(id)))).sort()[0];
   if (first && first.slice(0, 7) < db.start) db.start = first.slice(0, 7);
   try { const s = JSON.stringify(db); localStorage.setItem(KEY, s); localStorage.setItem(KEY + '-backup', s); }
   catch { toast('Échec de l’enregistrement'); }
@@ -34,12 +34,14 @@ function weeks() {
   });
 }
 function home() {
-  const t = today(), mk = t.slice(0, 7), s = stats(db, mk, t), prev = stats(db, shift(mk, -1), t), p = planned(t);
+  const t = today(), mk = t.slice(0, 7), s = stats(db, mk, t), prev = stats(db, shift(mk, -1), t);
+  const due = dayItems(db, t).filter(i => i.planned), all = due.length > 0 && due.every(i => i.done);
   const pct = Math.round(100 * s.push / GOAL);
   const diff = (a, b, u) => `${a >= b ? '+' : '−'}${num(Math.abs(a - b))} ${u}`;
   return `<h1>${fmt(t, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
-  <button class="today ${isDone(db, t) ? 'ok' : ''}" data-day="${t}"><b>${p ? NAMES[p] : 'Repos'}</b>
-  <span>${p ? (isDone(db, t) ? '✓ Séance faite' : 'Toucher pour valider') : 'Toucher pour noter une séance'}</span></button>${actChecks(t)}
+  <button class="today ${all ? 'ok' : ''}" data-day="${t}"><b>${esc(due.map(i => i.name).join(' + ') || 'Repos')}</b>
+  <span>${all ? '✓ Tout est fait' : 'Toucher pour le détail'}</span></button>${due.map(i => actBox(t, i)).join('')}
+  <button class="link" data-act="manage">Gérer mes activités</button>
   <section><h2>Pompes</h2><p class="big">${s.push}<small> / ${GOAL}</small></p>
   <div class="meter"><i style="width:${Math.min(100, pct)}%"></i></div>
   <p>${pct} % · ${s.push >= GOAL ? 'objectif atteint !' : `encore ${GOAL - s.push}`}</p>
@@ -56,16 +58,17 @@ const nav = () => `<div class="month"><button data-move="-1" aria-label="Mois pr
 function calendar() {
   const t = today(), blank = (parse(month).getDay() + 6) % 7;
   return nav() + `<div class="cal">${'LMMJVSD'.split('').map(d => `<u>${d}</u>`).join('')}${'<span></span>'.repeat(blank)}${days(month).map(s => {
-    const p = planned(s), ok = isDone(db, s), miss = p && !ok && s < t && month >= db.start, x = extras(db, s), own = actsOn(db, s);
-    return `<button data-day="${s}" class="${p || 'rest'} ${ok ? 'ok' : miss ? 'miss' : ''} ${s === t ? 'now' : ''}"><b>${+s.slice(8)}</b><span>${p ? NAMES[p] : ''}</span><i>${ok ? '✓' : miss ? '✕' : p ? '○' : ''}</i>${x.length ? `<em>+${x.map(k => NAMES[k]).join(' ')}</em>` : ''}${own.map(a => `<small class="${a.done ? 'did' : ''}">${a.done ? '✓' : s < t ? '✕' : '○'}${esc(a.name)}</small>`).join('')}</button>`;
-  }).join('')}</div><p class="legend">✓ faite · ✕ manquée · ○ à faire · + séance en plus</p>`;
+    const items = dayItems(db, s), due = items.filter(i => i.planned);
+    const ok = due.length && due.every(i => i.done), miss = s < t && month >= db.start && due.some(i => !i.done && i.prog);
+    return `<button data-day="${s}" class="${items.length ? '' : 'rest'} ${ok ? 'ok' : miss ? 'miss' : ''} ${s === t ? 'now' : ''}"><b>${+s.slice(8)}</b>${items.map(i => `<small class="${i.done ? 'did' : s < t ? 'no' : ''}">${i.done ? (i.planned ? '✓' : '+') : s < t ? '✕' : '○'}${esc(i.name)}</small>`).join('')}</button>`;
+  }).join('')}</div><p class="legend">✓ faite · ✕ manquée · ○ à faire · + en décalé ou en plus</p>`;
 }
 function statsView() {
   const t = today(), a = stats(db, month, t), b = stats(db, cmp, t), ms = lastMonths();
   const all = ms.map(m => [m, stats(db, m, t)]);
   const chart = (title, f, u) => `<section><h2>${title}</h2>${bars(all.map(([m, s]) => [mShort(m), m < db.start ? null : f(s)]), u)}</section>`;
   const known = [...new Set([...ms, cmp, ...db.runs.map(r => r.date.slice(0, 7)), ...db.push.map(r => r.date.slice(0, 7)), ...Object.keys(db.days).map(k => k.slice(0, 7))])].sort().reverse();
-  const rows = [['Assiduité', s => pc(s.score)], ['Respectées', s => s.kept], ['Manquées', s => s.missed], ['En plus', s => s.extra], ['Activités perso', s => s.own], ['Séances au total', s => s.sessions], ['Séances run', s => s.runSessions], ['Kilomètres', s => num(s.km)], ['Pompes', s => s.push]];
+  const rows = [['Assiduité', s => pc(s.score)], ['Respectées', s => s.kept], ['Manquées', s => s.missed], ['En plus (assiduité)', s => s.extra], ['Hors assiduité', s => s.own], ['Séances au total', s => s.sessions], ['Séances run', s => s.runSessions], ['Kilomètres', s => num(s.km)], ['Pompes', s => s.push]];
   const runs = db.runs.filter(r => r.date.startsWith(month)).sort((x, y) => y.date.localeCompare(x.date));
   return nav() + `<section><div class="tiles">${tile(pc(a.score), 'assiduité')}${tile(num(a.km), 'km')}${tile(a.outings, 'sorties')}${tile(num(a.avg), 'km en moyenne')}${tile(num(a.longest), 'km au plus long')}${tile(a.push, `pompes / ${GOAL}`)}</div></section>
   <section><h2>Sorties</h2>${runs.map(r => `<button class="run" data-run="${r.id}"><span>${fmt(r.date, { weekday: 'short', day: 'numeric', month: 'short' })}</span><b>${num(r.km)} km</b></button>`).join('') || '<p>Aucune sortie ce mois-ci.</p>'}<button class="main" data-act="newrun">Ajouter une sortie run</button></section>
@@ -83,14 +86,14 @@ function render() {
 const dlg = () => $('#dlg');
 function open(html) { dlg().innerHTML = html + '<button class="link" data-act="close">Fermer</button>'; if (!dlg().open) dlg().showModal(); }
 function openDay(s) {
-  const p = planned(s), d = db.days[s] || {}, future = s > today(), rs = runsOn(db, s), auto = p === 'run' && rs.length;
-  const box = (attr, on, label, off) => `<label class="check"><input type="checkbox" ${attr} ${on ? 'checked' : ''} ${off ? 'disabled' : ''}>${label}</label>`;
-  open(`<h2>${fmt(s, { weekday: 'long', day: 'numeric', month: 'long' })}</h2><p>Prévu : <b>${p ? NAMES[p] : 'Repos'}</b></p>
-  ${future ? '<p>La validation s’ouvrira ce jour-là.</p>' : `${p ? box(`data-done="${s}"`, isDone(db, s), 'Séance prévue effectuée', auto) : ''}
-  <h3>Séance en plus ou en décalé</h3>${Object.keys(NAMES).filter(k => k !== p).map(k => box(`data-extra="${s}" value="${k}"`, extras(db, s).includes(k), NAMES[k], k === 'run' && rs.length)).join('')}
-  ${rs.map(r => `<button class="run" data-run="${r.id}"><span>Sortie</span><b>${num(r.km)} km</b></button>`).join('')}
+  const d = db.days[s] || {}, future = s > today(), items = dayItems(db, s);
+  const due = items.filter(i => i.planned);
+  const others = db.acts.filter(a => !due.some(i => i.id === a.id)).map(a => items.find(i => i.id === a.id) || (!a.deleted && { id: a.id, name: ruleAt(a, s).name })).filter(Boolean);
+  open(`<h2>${fmt(s, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+  <h3>Prévu</h3>${due.map(i => actBox(s, i)).join('') || '<p>Repos.</p>'}
+  ${future ? '<p>La validation s’ouvrira ce jour-là.</p>' : `<h3>Séance en plus ou en décalé</h3>${others.map(i => actBox(s, i)).join('')}
+  ${runsOn(db, s).map(r => `<button class="run" data-run="${r.id}"><span>Sortie</span><b>${num(r.km)} km</b></button>`).join('')}
   <button class="main" data-newrun="${s}">Enregistrer une distance run</button>`}
-  ${actChecks(s)}
   <label>Note<textarea data-note="${s}" rows="3">${esc(d.note || '')}</textarea></label>`);
 }
 function runForm(id, date) {
@@ -140,11 +143,8 @@ document.addEventListener('change', async e => {
       open('<h2>Remplacer tes données ?</h2><p>La sauvegarde choisie remplacera l’historique actuel.</p><button class="main" data-act="confirm">Remplacer</button>');
     } catch { toast('Ce fichier n’est pas une sauvegarde valide'); }
     el.value = '';
-  } else if (d.done || d.extra || 'note' in d) {
-    const s = d.done || d.extra || d.note, o = db.days[s] ||= {};
-    if (d.done) o.done = el.checked;
-    else if (d.extra) o.extra = el.checked ? [...new Set([...(o.extra || []), el.value])] : (o.extra || []).filter(k => k !== el.value);
-    else o.note = el.value;
+  } else if ('note' in d) {
+    (db.days[d.note] ||= {}).note = el.value;
     save(); render();
   }
 });

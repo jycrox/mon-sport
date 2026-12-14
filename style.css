@@ -39,3 +39,4 @@ label{display:block;margin-top:10px}label input:not([type=checkbox]),textarea,se
 .cal button{min-height:76px}.cal small{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.58rem}.cal .did{color:var(--ok);font-weight:700}
 nav button{min-width:0;padding:6px 2px}.act{padding:10px 0;border-bottom:1px solid var(--sand)}.act b,.act small{display:block}
 .alert{border:2px solid var(--miss);border-radius:12px;padding:10px}
+fieldset{border:1px solid var(--sand);border-radius:12px;margin:12px 0 0;min-width:0}fieldset .row label{margin:0}[hidden]{display:none!important}.main.alt{background:var(--paper);color:var(--choc)}.cal .no{color:var(--miss)}
