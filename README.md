@@ -11,6 +11,12 @@ Fichiers : index.html, style.css, logic.js (calculs), app.js (interface), sw.js 
 Ouvrir l’adresse dans Chrome, menu ⋮ > « Ajouter à l’écran d’accueil » > « Installer ».
 Ouvrir une fois avec Internet, puis tester en mode avion.
 
-## Mise à jour
+## Mise à jour vers la version 2 (activités personnalisées)
+1. Dans l’ancienne application, exporter les données.
+2. Dans le **même** dépôt `mon-sport`, « Add file » > « Upload files », envoyer tous les fichiers du ZIP, puis « Commit changes ».
+3. Attendre quelques minutes, ouvrir l’application avec Internet, la fermer, puis la rouvrir.
+Ne pas désinstaller l’application ni effacer les données de Chrome. La migration est automatique ; l’ancienne version reste dans la clé `monsport-v1-avant-v2`.
+
+## Mises à jour suivantes
 Renvoyer les fichiers modifiés et augmenter le numéro CACHE dans sw.js. Fermer et rouvrir l’application deux fois.
 Les données restent dans le téléphone ; effacer les données de Chrome les supprime, donc exporter régulièrement.

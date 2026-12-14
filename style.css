@@ -35,3 +35,7 @@ label{display:block;margin-top:10px}label input:not([type=checkbox]),textarea,se
 .check{display:flex;gap:12px;align-items:center;min-height:48px}.check input{width:28px;height:28px;min-height:0;accent-color:var(--ok)}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:8px 14px;opacity:0;pointer-events:none;z-index:9;width:max-content;max-width:90vw}#toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.plus{font-size:1.9rem;line-height:1;font-weight:700}
+.cal button{min-height:76px}.cal small{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.58rem}.cal .did{color:var(--ok);font-weight:700}
+nav button{min-width:0;padding:6px 2px}.act{padding:10px 0;border-bottom:1px solid var(--sand)}.act b,.act small{display:block}
+.alert{border:2px solid var(--miss);border-radius:12px;padding:10px}
